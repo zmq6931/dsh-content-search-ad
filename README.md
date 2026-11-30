@@ -1,0 +1,137 @@
+# Content search
+
+A right-sidebar tab that searches **what was said** in every conversation —
+prose only, Chinese included — and jumps to the match you pick. One row per
+conversation with a hit count; picking a row opens a detail view that steps
+through that conversation's matches and marks each one **red** in the transcript.
+
+Package: `dsh-content-search-ad` · tab kind `contentsearch` · page id
+`dsh-content-search-ad/panel` · shortcut command `content-search.open`
+
+## Where it lives
+
+Right sidebar → the guide card **Content search**, or the pane's add control.
+The first time the plugin runs in a browser it opens this tab once.
+
+**Alt+F** (macOS `⌥F`) is a toggle: it opens the page and focuses the field, and
+pressing it again puts the page away (closes the tab, which also collapses the
+column). `Ctrl+Alt+K` is kept as a spare binding.
+
+## What it searches
+
+Only `user/message` and `assistant/message` events, and only their prose:
+
+| Excluded | Why |
+|---|---|
+| fenced code blocks (```` ``` ````, `~~~`) | code is not conversation |
+| indented code blocks (four spaces or a tab, two or more lines) | markdown's other code form |
+| drive paths, UNC paths, POSIX home paths, `dsh-resource://` addresses | a folder name is not a sentence |
+| `tool-call` blocks inside assistant messages | their payload is file contents, patches and JSON |
+| `reasoning` blocks | not shown as chat |
+| tool results, command output, context injections | machine data, not something anyone said |
+
+Markdown markers that the renderer consumes (`**`, backticks, link syntax,
+heading and quote prefixes, table pipes) are also dropped before indexing, but a
+lone `*`, `_` or `#` stays: `E_FAIL`, `C#` and `*.py` must remain searchable.
+
+## Query syntax
+
+| Written as | Matches |
+|---|---|
+| `catia` | any message containing that substring, case-insensitive, anywhere in the sentence |
+| `catia 参数` | messages containing **both** terms, in any order |
+| `"E_FAIL (0x80004005)"` | that phrase, with any whitespace between the words |
+| `catia -RefreshDisplay` | messages containing `catia` but not `RefreshDisplay` |
+| `revti` (typo) | one adjacent transposition is tolerated for 4–12 characters, plus one dropped letter from 7 characters; such rows are labelled `Fuzzy match` |
+
+Not done on purpose: character-subsequence matching (`rvt` → `Revit`). Over a two
+thousand character message almost any short query is a subsequence, which turns
+the list into match-everything noise.
+
+## The results
+
+- **One row per conversation**: title, hit count (`12 hits`), best excerpt, time,
+  workspace.
+- **Scope** lives under the search field: **This chat / Workspace / All**. The
+  choice is remembered in local storage.
+- Rows are grouped into **Starting conversation** (the one the query was typed in;
+  it never moves when you jump) and **Other conversations**.
+- Ordering is legible: more hits first, then the most recent match. Title-only
+  matches come last.
+- **Recent searches** appear in the empty state; one click re-runs one.
+
+## The detail view
+
+```
+←   Revit schedule audit                      12 hits
+    ‹ Previous            3 / 12            Next ›
+    …revit mcp is connected, now look at …
+    D:\Revit · Content match
+    Marked 41 · showing 12
+```
+
+- **‹ Previous / Next ›** (or `←` / `→`) step through that conversation's
+  matches. Each step switches the main column to the conversation if needed,
+  scrolls the occurrence into view and paints it **red**; every other occurrence
+  of the query in that conversation stays yellow.
+- Matching runs on each chat node's **concatenated** text, so a query the
+  renderer split across bold / code / link runs is still found.
+- The Host sends a whitespace-collapsed **anchor window** around each hit. The
+  browser turns it into a whitespace-flexible pattern and looks for that exact
+  window, so a match is pinned by its own text rather than by an ordinal that
+  tool cards and code blocks would shift. The ordinal is only the fallback.
+- When the target message sits in a history page the transcript has not loaded,
+  the plugin pages to the hit's event first (`loadThrough(seq)`), then marks it.
+- The status line reports which path was taken: `Marked 41 · showing 12` (anchor),
+  `… · by position` (ordinal fallback), `… · after loading history`, or
+  `Not in the loaded transcript yet`.
+- **←** (or `Esc`) returns to the results.
+
+## How it works
+
+This build ships the session-content index switched off
+(`session-query-sqlite` → `openAt: never`), and even when enabled its FTS5
+`unicode61` tokenizer treats a run of Chinese characters as **one token**, so
+`sessions.search` can never match `插件` inside `我需要做一个插件`.
+
+| Half | Job |
+|---|---|
+| `index.js` (Host) | `/content-search/query?q=…&focus=…&scope=…` — extracts prose once per conversation and caches it, then scans it literally. `anchor`/`snippet` are computed from that prose. |
+| `client.js` (Browser) | The tab: field, scope switch, list, detail view, anchors, highlights, jumps, shortcut, recents. |
+
+Cache lifetimes: a quiet conversation 10 min, one still attached to a live agent
+3 min, the conversation you are looking at 4 s. The cache is warmed 2.5 s after
+activation so the first query is usually not the one paying for it. Eight
+conversation reads run concurrently.
+
+Measured on this machine (58–59 conversations, ~1.6 MB of prose after filtering):
+
+| Query | Result | Server |
+|---|---|---|
+| `插件` | 28 conversations / ~430 matches | ~25–40 ms |
+| `明细表` | 4 conversations / ~10 matches | ~25 ms |
+| `"E_FAIL (0x80004005)"` | 1 match | ~40 ms |
+| `catia -RefreshDisplay` | 3 conversations, 34 matches | ~22 ms |
+| `os.getenv` | 4 matches, all prose | ~30 ms |
+
+Cold start (cache empty) reads every conversation once and takes a few seconds;
+that happens after a restart and before the warm-up finishes.
+
+## Limits
+
+- Only rendered nodes can be marked. A match inside a history page that paging
+  cannot reach still opens the conversation, without a mark.
+- Up to 200 conversation rows and 1200 excerpts per query, inside a 20 s budget;
+  the footer says when the answer was truncated.
+- Code the user or the model typed **as plain text** in a message is prose, not a
+  code block: it stays searchable by design.
+- No semantic search: there is no embedding model in this build, so synonyms and
+  meaning-level matches are out of scope.
+
+## Install and roll back
+
+Plugins → Add plugin → the absolute path of this directory.
+
+A known-good snapshot of the 0.13.0 tree is kept at
+`.scratch/backup-content-search-v0.13.0`; copying those files back over this
+directory and reloading the plugin returns to that version.

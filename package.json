@@ -1,0 +1,57 @@
+{
+  "name": "dsh-content-search-ad",
+  "version": "0.22.0",
+  "private": true,
+  "description": "Search the content of every conversation from a dedicated tab in the right sidebar, then jump straight to the matching conversation.",
+  "license": "MIT",
+  "author": "zmq6931",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "search",
+    "full-text-search",
+    "sidebar"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zmq6931/dsh-content-search-ad.git"
+  },
+  "homepage": "https://github.com/zmq6931/dsh-content-search-ad#readme",
+  "bugs": {
+    "url": "https://github.com/zmq6931/dsh-content-search-ad/issues"
+  },
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "manifestVersion": "1",
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

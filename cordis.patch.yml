@@ -1,0 +1,7 @@
+# dsh-content-search-ad profile patch layer.
+# Host half: a no-op row (the capability lives entirely in the browser).
+# Browser half: registered by dsh-client-modules through the package's
+# dsh.client declaration.
+- insert:
+    - id: content-search-ad
+      name: 'dsh-content-search-ad'

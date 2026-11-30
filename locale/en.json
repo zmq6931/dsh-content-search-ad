@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Content search",
+    "description": "Adds a Content search tab to the right sidebar that searches the body of every conversation and jumps straight to the one you pick. Chinese text is matched as substrings, which this build's FTS tokenizer cannot do: the bundle serves its own loopback route that scans session text through ctx.sessionQuery with a literal match and caches the extracted documents per conversation, so it works even with the content index switched off. Matches are highlighted, results are ranked, and the search re-opens in the target conversation after a jump."
+  }
+}
