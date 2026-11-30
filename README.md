@@ -36,21 +36,21 @@ Only `user/message` and `assistant/message` events, and only their prose:
 
 Markdown markers that the renderer consumes (`**`, backticks, link syntax,
 heading and quote prefixes, table pipes) are also dropped before indexing, but a
-lone `*`, `_` or `#` stays: `E_FAIL`, `C#` and `*.py` must remain searchable.
+lone `*`, `_` or `#` stays: `snake_case_name`, `C#` and `*.py` must remain searchable.
 
 ## Query syntax
 
 | Written as | Matches |
 |---|---|
-| `catia` | any message containing that substring, case-insensitive, anywhere in the sentence |
-| `catia 参数` | messages containing **both** terms, in any order |
-| `"E_FAIL (0x80004005)"` | that phrase, with any whitespace between the words |
-| `catia -RefreshDisplay` | messages containing `catia` but not `RefreshDisplay` |
+| `word` | any message containing that substring, case-insensitive, anywhere in the sentence |
+| `word another` | messages containing **both** terms, in any order |
+| `"an exact phrase"` | that phrase, with any whitespace between the words |
+| `word -excluded` | messages containing `word` but not `excluded` |
 | `revti` (typo) | one adjacent transposition is tolerated for 4–12 characters, plus one dropped letter from 7 characters; such rows are labelled `Fuzzy match` |
 
-Not done on purpose: character-subsequence matching (`rvt` → `Revit`). Over a two
-thousand character message almost any short query is a subsequence, which turns
-the list into match-everything noise.
+Not done on purpose: character-subsequence matching (an abbreviation like `rvt`
+for a longer word). Over a two thousand character message almost any short query
+is a subsequence, which turns the list into match-everything noise.
 
 ## The results
 
@@ -67,10 +67,10 @@ the list into match-everything noise.
 ## The detail view
 
 ```
-←   Revit schedule audit                      12 hits
+←   Project notes                             12 hits
     ‹ Previous            3 / 12            Next ›
-    …revit mcp is connected, now look at …
-    D:\Revit · Content match
+    …the build script now runs from the project root…
+    C:\Work · Content match
     Marked 41 · showing 12
 ```
 
@@ -96,7 +96,7 @@ the list into match-everything noise.
 This build ships the session-content index switched off
 (`session-query-sqlite` → `openAt: never`), and even when enabled its FTS5
 `unicode61` tokenizer treats a run of Chinese characters as **one token**, so
-`sessions.search` can never match `插件` inside `我需要做一个插件`.
+`sessions.search` can never match `搜索` inside `全文搜索功能`.
 
 | Half | Job |
 |---|---|
@@ -108,15 +108,17 @@ Cache lifetimes: a quiet conversation 10 min, one still attached to a live agent
 activation so the first query is usually not the one paying for it. Eight
 conversation reads run concurrently.
 
-Measured on this machine (58–59 conversations, ~1.6 MB of prose after filtering):
+Reference timings on a machine with ~60 conversations (warm cache, prose only
+after filtering; query terms are placeholders, no real content is reproduced
+here):
 
-| Query | Result | Server |
+| Query shape | Result | Server |
 |---|---|---|
-| `插件` | 28 conversations / ~430 matches | ~25–40 ms |
-| `明细表` | 4 conversations / ~10 matches | ~25 ms |
-| `"E_FAIL (0x80004005)"` | 1 match | ~40 ms |
-| `catia -RefreshDisplay` | 3 conversations, 34 matches | ~22 ms |
-| `os.getenv` | 4 matches, all prose | ~30 ms |
+| one common term | ~30 conversations / ~400 matches | ~25–40 ms |
+| one rare term | ~4 conversations / ~10 matches | ~25 ms |
+| an exact phrase | 1–2 matches | ~40 ms |
+| a term with `-excluded` | 3 conversations, ~34 matches | ~22 ms |
+| an identifier with `_` and `.` | ~4 matches | ~30 ms |
 
 Cold start (cache empty) reads every conversation once and takes a few seconds;
 that happens after a restart and before the warm-up finishes.
