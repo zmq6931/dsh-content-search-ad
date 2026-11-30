@@ -1,5 +1,9 @@
 # Content search
 
+**A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH)
+plugin.** It registers a right-sidebar tab and a Host route inside DSH; outside
+DSH it does nothing.
+
 A right-sidebar tab that searches **what was said** in every conversation —
 prose only, Chinese included — and jumps to the match you pick. One row per
 conversation with a hit count; picking a row opens a detail view that steps
@@ -130,7 +134,15 @@ that happens after a restart and before the warm-up finishes.
 
 ## Install and roll back
 
-Plugins → Add plugin → the absolute path of this directory.
+Install as a DeepSeek Harness plugin, three ways:
+
+```
+Plugins → Add plugin → dsh-content-search-ad        # npm
+Plugins → Add plugin → github:zmq6931/dsh-content-search-ad
+Plugins → Add plugin → <absolute path to this directory>
+```
+
+Or add `dsh-content-search-ad` to `dsh.profile.bundles` in the target profile.
 
 A known-good snapshot of the 0.13.0 tree is kept at
 `.scratch/backup-content-search-v0.13.0`; copying those files back over this

@@ -1,14 +1,14 @@
 {
   "name": "dsh-content-search-ad",
   "version": "0.22.0",
-  "private": true,
-  "description": "Search the content of every conversation from a dedicated tab in the right sidebar, then jump straight to the matching conversation.",
+  "description": "DeepSeek Harness (DSH) plugin: full-text search over every conversation's prose from a right sidebar tab, with a jump-to-match detail view.",
   "license": "MIT",
   "author": "zmq6931",
   "keywords": [
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
+    "deepseek",
     "search",
     "full-text-search",
     "sidebar"
@@ -20,6 +20,9 @@
   "homepage": "https://github.com/zmq6931/dsh-content-search-ad#readme",
   "bugs": {
     "url": "https://github.com/zmq6931/dsh-content-search-ad/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "main": "index.js",
@@ -36,7 +39,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "dsh": {
     "manifestVersion": "1",
