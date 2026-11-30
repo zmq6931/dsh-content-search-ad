@@ -146,6 +146,6 @@ Plugins → Add plugin → <absolute path to this directory>
 
 Or add `dsh-content-search-ad` to `dsh.profile.bundles` in the target profile.
 
-A known-good snapshot of the 0.13.0 tree is kept at
-`.scratch/backup-content-search-v0.13.0`; copying those files back over this
-directory and reloading the plugin returns to that version.
+To roll back, check out a previous tag (`git checkout v0.22.0`) and reload the
+plugin: the profile links this directory, so the running Host loads whatever is
+checked out.

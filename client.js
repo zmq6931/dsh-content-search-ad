@@ -855,8 +855,6 @@ window.__ModuleLoader__.load({
       }
       return hidden
     }
-    /** Whether the search page is the one on screen right now. */
-    let panelShown = false
 
     /** Recent queries, newest first. */
     function readRecent() {
@@ -1029,9 +1027,6 @@ window.__ModuleLoader__.load({
       const t = makeText(props === undefined ? undefined : props.t)
       /** The conversation this sidebar belongs to. */
       const focusSessionId = props === undefined ? undefined : props.sessionId
-      /** Visibility seat: the shortcut collapses only while this page is shown. */
-      const tabInfo = props !== undefined && typeof props.useTabInfo === 'function' ? props.useTabInfo() : undefined
-      const tabVisible = tabInfo === undefined || tabInfo.tab === undefined ? false : tabInfo.tab.visible !== false
       /**
        * The conversation the query was typed in. A jump re-opens this panel in
        * the target conversation, but the result list must not regroup itself.
@@ -1572,7 +1567,6 @@ window.__ModuleLoader__.load({
           }
         }, 'dsh-content-search-ad: shortcut')
       })
-      console.info('[content-search] ready — right sidebar tab "' + t('tab.title') + '"')
     }
 
     return {
