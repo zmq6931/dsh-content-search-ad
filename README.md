@@ -63,6 +63,10 @@ is a subsequence, which turns the list into match-everything noise.
 - Ordering is legible: more hits first, then the most recent match. Title-only
   matches come last.
 - **Recent searches** appear in the empty state; one click re-runs one.
+- **This chat** is listed under them: every question **you** asked in the current
+  conversation, one row each (injected context and tool output are filtered out
+  by the message source). Clicking a row scrolls to that message in the
+  transcript and marks it red, paging history first when it is not loaded yet.
 
 ## The detail view
 

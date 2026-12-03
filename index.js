@@ -64,7 +64,7 @@ const FUZZY_MAX_CHARS = 12
 /** Shortest query, in code points, still worth a fuzzy pass. */
 const FUZZY_MIN_CHARS = 4
 
-const VERSION = '0.22.1'
+const VERSION = '0.23.0'
 
 //#region http helpers
 function writeJson(res, status, value) {
@@ -569,6 +569,58 @@ async function scanCorpus(ctx, parsed, focusId, scope) {
 }
 //#endregion
 
+//#region questions
+/** How many user messages the panel lists for one conversation. */
+const QUESTIONS_MAX = 200
+/** Longest question text sent for display. */
+const QUESTION_TEXT_CHARS = 220
+/** Longest anchor sent for locating the question in the transcript. */
+const QUESTION_ANCHOR_CHARS = 80
+
+/**
+ * The user's own messages in one conversation, oldest first.
+ *
+ * This is the "what did I ask" list: only `user/message` events, only their
+ * text blocks, displayed as written and anchored for the transcript locator.
+ * @returns `{ questions, count }` for the panel.
+ */
+async function questionsFor(ctx, sessionId) {
+  const query = ctx.sessionQuery
+  const surface = await query.readSurface(sessionId)
+  const events = surface !== null && surface !== undefined && Array.isArray(surface.events) ? surface.events : []
+  const questions = []
+  for (const event of events) {
+    if (event === null || typeof event !== 'object' || event.type !== 'user/message') continue
+    const data = event.data === null || event.data === undefined ? {} : event.data
+    // Injected context also arrives as a user message; only the human `user`
+    // source counts as something the person actually asked.
+    const source = data.source === null || data.source === undefined ? {} : data.source
+    if (source.kind !== 'user') continue
+    const content = data.content
+    if (!Array.isArray(content)) continue
+    const parts = []
+    for (const block of content) {
+      if (block === null || typeof block !== 'object') continue
+      if (block.type !== 'text') continue
+      if (typeof block.text !== 'string' || block.text.length === 0) continue
+      parts.push(block.text)
+    }
+    if (parts.length === 0) continue
+    const raw = parts.join('\n').replace(/\s+/gu, ' ').trim()
+    if (raw.length === 0) continue
+    const plain = plainOf(parts.join('\n'))
+    questions.push({
+      seq: event.seq,
+      time: typeof event.time === 'number' ? event.time : 0,
+      text: raw.slice(0, QUESTION_TEXT_CHARS),
+      anchor: plain.slice(0, QUESTION_ANCHOR_CHARS),
+    })
+  }
+  const tail = questions.length > QUESTIONS_MAX ? questions.slice(-QUESTIONS_MAX) : questions
+  return { questions: tail, count: questions.length }
+}
+//#endregion
+
 //#region handler
 async function handleApi(req, res, ctx) {
   if (!isTrustedRequest(req)) {
@@ -616,6 +668,17 @@ async function handleApi(req, res, ctx) {
     const scope = scopeParam === 'conversation' || scopeParam === 'workspace' ? scopeParam : 'all'
     const outcome = await scanCorpus(ctx, parsed, url.searchParams.get('focus') ?? undefined, scope)
     writeJson(res, 200, { ok: true, query: String(rawQuery).trim(), scope, ...outcome })
+    return
+  }
+
+  if (route === '/questions' && req.method === 'GET') {
+    const focusId = url.searchParams.get('focus')
+    if (typeof focusId !== 'string' || focusId.length === 0) {
+      fail(res, 400, 'focus-required', 'the focus parameter is required')
+      return
+    }
+    const outcome = await questionsFor(ctx, focusId)
+    writeJson(res, 200, { ok: true, sessionId: focusId, ...outcome })
     return
   }
 

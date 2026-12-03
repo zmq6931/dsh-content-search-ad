@@ -49,6 +49,7 @@ window.__ModuleLoader__.load({
       'field.placeholder': 'Search the content of every conversation…',
       'field.clear': 'Clear search',
       'recent.title': 'Recent searches',
+      'questions.title': 'This chat · {n} questions',
       'command.open': 'Search conversation content',
       'hint.idle': 'Type a keyword to search every conversation body and title.',
       'hint.shortcut': 'Press {keys} anywhere to open this panel.',
@@ -765,7 +766,10 @@ window.__ModuleLoader__.load({
 .dcs-count{flex:0 0 auto;padding:0 6px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
 .dcs-row-snippet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dcs-row-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dcs-chevron{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1}.dcs-recent{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 4px}
+.dcs-chevron{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1}.dcs-questions{display:flex;flex-direction:column;gap:2px;padding:0 6px 6px}
+.dcs-question{width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1.5;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.dcs-question:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dcs-recent{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 4px}
 .dcs-recent-chip{max-width:100%;padding:0 9px;height:24px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcs-recent-chip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dcs-scope{display:flex;gap:2px;margin-top:8px;padding:2px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
@@ -980,6 +984,57 @@ window.__ModuleLoader__.load({
     }
     //#endregion
 
+    /**
+     * The user's own messages in this conversation, for the "what did I ask"
+     * list. The Host reads the log; the browser only renders the answer.
+     */
+    async function fetchQuestions(sessionId, signal) {
+      if (typeof sessionId !== 'string' || sessionId.length === 0) return { questions: [], count: 0 }
+      const response = await fetch('/content-search/questions?focus=' + encodeURIComponent(sessionId), {
+        signal,
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' },
+      })
+      if (!response.ok) throw new Error('questions unavailable (HTTP ' + response.status + ')')
+      const payload = await response.json()
+      if (payload === null || typeof payload !== 'object' || payload.ok !== true) throw new Error('questions failed')
+      const questions = Array.isArray(payload.questions) ? payload.questions : []
+      return {
+        count: typeof payload.count === 'number' ? payload.count : questions.length,
+        questions: questions.map((question) => ({
+          seq: question.seq,
+          time: typeof question.time === 'number' ? question.time : 0,
+          text: typeof question.text === 'string' ? question.text : '',
+          anchor: typeof question.anchor === 'string' ? question.anchor : '',
+        })),
+      }
+    }
+
+    /**
+     * Center one question in the transcript, paging history to it when the
+     * message is older than the loaded window.
+     * @returns whether it was found immediately.
+     */
+    function revealText(sessionId, anchor, seq) {
+      if (typeof anchor !== 'string' || anchor.length < 4) return false
+      ensureHighlightStyle()
+      if (!highlightSupported()) return false
+      const found = findAnchor(indexTranscript(true), anchor)
+      if (found !== undefined) {
+        CSS.highlights.set(ACTIVE_NAME, new Highlight(found.range))
+        revealElement(found.element)
+        return true
+      }
+      pageToHit(sessionId, seq).then((paged) => {
+        if (!paged) return
+        const retry = findAnchor(indexTranscript(true), anchor)
+        if (retry === undefined) return
+        CSS.highlights.set(ACTIVE_NAME, new Highlight(retry.range))
+        revealElement(retry.element)
+      }).catch(() => {})
+      return false
+    }
+
     //#region component
     /**
      * Everything the panel needs to survive a tab remount: the sidebar is
@@ -1053,6 +1108,8 @@ window.__ModuleLoader__.load({
         setScopeState(value)
       }, [])
       const [recent, setRecent] = React.useState(readRecent)
+      const [questions, setQuestions] = React.useState([])
+      const [questionCount, setQuestionCount] = React.useState(0)
 
       const subscribeList = React.useCallback((notify) => {
         const store = runtime === null ? undefined : runtime.sessions && runtime.sessions.list
@@ -1093,6 +1150,18 @@ window.__ModuleLoader__.load({
           if (activeInput === inputRef.current) activeInput = null
         }
       }, [])
+      // The "what did I ask" list belongs to the conversation this panel is on.
+      React.useEffect(() => {
+        if (typeof focusSessionId !== 'string' || focusSessionId.length === 0) return undefined
+        const controller = new AbortController()
+        fetchQuestions(focusSessionId, controller.signal).then((outcome) => {
+          if (controller.signal.aborted) return
+          setQuestions(outcome.questions)
+          setQuestionCount(outcome.count)
+        }).catch(() => {})
+        return () => controller.abort()
+      }, [focusSessionId])
+
       const trimmed = query.trim()
 
       React.useEffect(() => {
@@ -1340,6 +1409,19 @@ window.__ModuleLoader__.load({
               setQuery(value)
             },
           }, value))))
+        }
+        if (questions.length > 0) {
+          body.push(h('p', { key: 'questions-title', className: 'dcs-section' },
+            t('questions.title', { n: questionCount })))
+          body.push(h('div', { key: 'questions', className: 'dcs-questions' }, questions.map((question, index) => h('button', {
+            key: String(question.seq) + ':' + index,
+            type: 'button',
+            className: 'dcs-question',
+            title: question.text,
+            onClick: () => {
+              revealText(focusSessionId, question.anchor, question.seq)
+            },
+          }, question.text))))
         }
       } else if (phase === 'ready' && ordered.length === 0) {
         body.push(h('p', { key: 'empty', className: 'dcs-note' }, t('hint.empty')))
