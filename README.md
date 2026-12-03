@@ -63,10 +63,29 @@ is a subsequence, which turns the list into match-everything noise.
 - Ordering is legible: more hits first, then the most recent match. Title-only
   matches come last.
 - **Recent searches** appear in the empty state; one click re-runs one.
-- **This chat** is listed under them: every question **you** asked in the current
-  conversation, one row each (injected context and tool output are filtered out
-  by the message source). Clicking a row scrolls to that message in the
-  transcript and marks it red, paging history first when it is not loaded yet.
+
+## Two frames
+
+The panel is split in two, and the lower frame never moves:
+
+```
+┌ search field + scope ─────────────────────┐
+│ results                                    │  ← search output, scrolls
+├ This chat · 24 questions ──────────────────┤
+│ the questions you asked, oldest first      │  ← fixed list, scrolls on its own
+│ …                                          │
+├──────────────────────────────── v0.24.0 ───┤
+```
+
+- The lower frame lists every question **you** asked in the current conversation
+  (injected context and tool output are filtered out by the message source). It
+  refreshes itself every few seconds, so a prompt you send shows up without
+  reopening the panel.
+- Typing a query does **not** filter or reorder that list: matching rows are
+  highlighted in place, and clicking any row still jumps to it in the transcript.
+- The running version is printed in the footer of both the list and the detail
+  view, so a build can be identified (and rolled back) without opening the
+  plugin's files.
 
 ## The detail view
 

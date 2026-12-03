@@ -18,6 +18,8 @@ window.__ModuleLoader__.load({
     //#region contract
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
+    /** Plugin version, shown in the panel so a running build can be identified. */
+    const PLUGIN_VERSION = '0.24.0'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -168,6 +170,29 @@ window.__ModuleLoader__.load({
     /** Collapse whitespace so a multi-line excerpt stays one paragraph. */
     function oneLine(text) {
       return String(text === undefined || text === null ? '' : text).replace(/\s+/gu, ' ').trim()
+    }
+
+    /** Positive terms of a query, the same shape the Host parses. */
+    function queryTerms(raw) {
+      const text = String(raw === undefined || raw === null ? '' : raw)
+      const terms = []
+      const pattern = /(-?)"([^"]*)"|(-?)(\S+)/gu
+      let match = pattern.exec(text)
+      while (match !== null) {
+        const negative = (match[1] !== undefined ? match[1] : match[3]) === '-'
+        const value = String(match[2] !== undefined ? match[2] : match[4]).toLowerCase()
+        if (!negative && value.length > 0) terms.push(value)
+        match = pattern.exec(text)
+      }
+      return terms
+    }
+
+    /** Whether every positive term of the query appears in the text. */
+    function matchesQuery(text, raw) {
+      const terms = queryTerms(raw)
+      if (terms.length === 0) return false
+      const haystack = normalize(text)
+      return terms.every((term) => haystack.includes(term))
     }
 
     /** Drop the ellipsis the Host puts around an excerpt. */
@@ -766,7 +791,13 @@ window.__ModuleLoader__.load({
 .dcs-count{flex:0 0 auto;padding:0 6px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
 .dcs-row-snippet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dcs-row-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dcs-chevron{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1}.dcs-questions{display:flex;flex-direction:column;gap:2px;padding:0 6px 6px}
+.dcs-chevron{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1}.dcs-results{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 6px 10px}
+.dcs-chat{flex:0 0 auto;display:flex;flex-direction:column;max-height:42%;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.dcs-chat-head{flex:0 0 auto;margin:8px 10px 4px}
+.dcs-chat-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 8px;display:flex;flex-direction:column;gap:2px}
+.dcs-question[data-hit="true"]{background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary);font-weight:600}
+.dcs-version{flex:0 0 auto;font-variant-numeric:tabular-nums;opacity:.7}
+.dcs-questions{display:flex;flex-direction:column;gap:2px;padding:0 6px 6px}
 .dcs-question{width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1.5;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .dcs-question:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dcs-recent{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 4px}
@@ -1162,6 +1193,21 @@ window.__ModuleLoader__.load({
         return () => controller.abort()
       }, [focusSessionId])
 
+      // The question list is live: a new prompt the user sends shows up without
+      // reopening the panel. Cheap enough — the Host reads the in-memory log.
+      React.useEffect(() => {
+        if (typeof focusSessionId !== 'string' || focusSessionId.length === 0) return undefined
+        const timer = setInterval(() => {
+          const controller = new AbortController()
+          fetchQuestions(focusSessionId, controller.signal).then((outcome) => {
+            if (controller.signal.aborted) return
+            setQuestions((current) => (current.length === outcome.questions.length ? current : outcome.questions))
+            setQuestionCount(outcome.count)
+          }).catch(() => {})
+        }, 8000)
+        return () => clearInterval(timer)
+      }, [focusSessionId])
+
       const trimmed = query.trim()
 
       React.useEffect(() => {
@@ -1378,6 +1424,9 @@ window.__ModuleLoader__.load({
                 ? h('p', { className: 'dcs-detail-status' }, t('detail.missing'))
                 : null,
           ),
+          h('div', { className: 'dcs-foot' },
+            h('span', { key: 'spacer' }, ''),
+            h('span', { key: 'version', className: 'dcs-version' }, 'v' + PLUGIN_VERSION)),
         )
       }
 
@@ -1409,19 +1458,6 @@ window.__ModuleLoader__.load({
               setQuery(value)
             },
           }, value))))
-        }
-        if (questions.length > 0) {
-          body.push(h('p', { key: 'questions-title', className: 'dcs-section' },
-            t('questions.title', { n: questionCount })))
-          body.push(h('div', { key: 'questions', className: 'dcs-questions' }, questions.map((question, index) => h('button', {
-            key: String(question.seq) + ':' + index,
-            type: 'button',
-            className: 'dcs-question',
-            title: question.text,
-            onClick: () => {
-              revealText(focusSessionId, question.anchor, question.seq)
-            },
-          }, question.text))))
         }
       } else if (phase === 'ready' && ordered.length === 0) {
         body.push(h('p', { key: 'empty', className: 'dcs-note' }, t('hint.empty')))
@@ -1524,8 +1560,25 @@ window.__ModuleLoader__.load({
               onClick: () => setScope(value),
             }, t('scope.' + value)))),
         ),
-        h('div', { className: 'dcs-body', role: 'listbox', 'aria-label': t('field.label') }, body),
-        footer.length > 0 ? h('div', { className: 'dcs-foot' }, footer) : null,
+        h('div', { className: 'dcs-results', role: 'listbox', 'aria-label': t('field.label') }, body),
+        questions.length > 0
+          ? h('div', { className: 'dcs-chat' },
+            h('p', { className: 'dcs-section dcs-chat-head' }, t('questions.title', { n: questionCount })),
+            h('div', { className: 'dcs-chat-list' }, questions.map((question, index) => {
+              const hit = trimmed.length > 0 && matchesQuery(question.text, query)
+              return h('button', {
+                key: String(question.seq) + ':' + index,
+                type: 'button',
+                className: 'dcs-question',
+                'data-hit': hit ? 'true' : 'false',
+                title: question.text,
+                onClick: () => revealText(focusSessionId, question.anchor, question.seq),
+              }, hit ? highlight(question.text, query, 'q' + index) : question.text)
+            })))
+          : null,
+        h('div', { className: 'dcs-foot' },
+          h('span', { key: 'hint' }, footer),
+          h('span', { key: 'version', className: 'dcs-version' }, 'v' + PLUGIN_VERSION)),
       )
     }
     //#endregion
