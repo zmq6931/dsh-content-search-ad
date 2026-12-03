@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.24.2'
+    const PLUGIN_VERSION = '0.25.0'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -53,6 +53,8 @@ window.__ModuleLoader__.load({
       'recent.title': 'Recent searches',
       'questions.title': 'This chat list · {n}',
       'command.open': 'Search conversation content',
+      'zoom.out': 'Smaller text',
+      'zoom.in': 'Larger text',
       'hint.idle': 'Type a keyword to search every conversation body and title.',
       'hint.shortcut': 'Press {keys} anywhere to open this panel.',
       'hint.idle.count': '{n} conversations are searchable.',
@@ -768,63 +770,68 @@ window.__ModuleLoader__.load({
 
     //#region styles
     const STYLES = `
-.dcs-root{display:flex;flex-direction:column;min-height:0;height:100%;font-size:14.5px;line-height:1.5;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,var(--dsw-font,system-ui))}
+.dcs-root{display:flex;flex-direction:column;min-height:0;height:100%;line-height:1.5;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,var(--dsw-font,system-ui))}
 .dcs-head{flex:0 0 auto;padding:10px 10px 8px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.dcs-field{display:flex;align-items:center;gap:8px;height:34px;padding:0 9px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2)}
+.dcs-field{display:flex;align-items:center;gap:8px;height:2.3em;padding:0 0.6em;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2)}
 .dcs-field:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 var(--dsw-focus-ring-width,2px) var(--dsw-focus-ring-color,rgba(47,111,235,.28))}
 .dcs-field input{flex:1 1 auto;min-width:0;height:100%;border:0;outline:0;background:transparent;color:inherit;font:inherit;padding:0}
 .dcs-field input::placeholder{color:var(--dsw-alias-label-tertiary)}
 .dcs-glyph{flex:0 0 auto;display:flex;color:var(--dsw-alias-label-tertiary)}
-.dcs-clear{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:19px;height:19px;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1;cursor:pointer}
+.dcs-clear{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:1.3em;height:1.3em;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:.87em;line-height:1;cursor:pointer}
 .dcs-clear:hover{background:var(--dsw-alias-interactive-bg-hover-accent);color:var(--dsw-alias-label-primary)}
 .dcs-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 6px 10px}
-.dcs-note{margin:0;padding:12px 10px;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1.6}
-.dcs-retry{margin-left:6px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:22px;cursor:pointer}
+.dcs-note{margin:0;padding:12px 10px;color:var(--dsw-alias-label-tertiary);font-size:.9em;line-height:1.6}
+.dcs-retry{margin-left:6px;padding:0 .5em;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.9em;line-height:1.7em;cursor:pointer}
 .dcs-retry:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dcs-row{display:flex;flex-direction:column;gap:3px;width:100%;box-sizing:border-box;padding:9px 10px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.dcs-row{display:flex;flex-direction:column;gap:3px;width:100%;box-sizing:border-box;padding:.6em .66em;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .dcs-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dcs-row[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover-accent)}
 .dcs-row:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
 .dcs-row-head{display:flex;align-items:baseline;gap:8px;min-width:0}
-.dcs-row-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
-.dcs-row-time{flex:0 0 auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary)}
-.dcs-count{flex:0 0 auto;padding:0 7px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));font-size:12px;line-height:19px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
-.dcs-row-snippet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
-.dcs-row-meta{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dcs-chevron{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:14px;line-height:1}
+.dcs-row-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1em;font-weight:600;color:var(--dsw-alias-label-primary)}
+.dcs-row-time{flex:0 0 auto;font-size:.8em;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary)}
+.dcs-count{flex:0 0 auto;padding:0 .46em;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));font-size:.8em;line-height:1.3em;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+.dcs-row-snippet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.9em;line-height:1.55;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dcs-row-meta{font-size:.8em;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcs-chevron{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:.93em;line-height:1}
 .dcs-results{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 6px 10px}
 .dcs-chat{flex:0 0 auto;display:flex;flex-direction:column;max-height:42%;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
-.dcs-chat-head{flex:0 0 auto;margin:9px 10px 5px;font-size:13px;line-height:1.4}
+.dcs-chat-head{flex:0 0 auto;margin:9px 10px 5px;font-size:.9em;line-height:1.4}
 .dcs-chat-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 8px;display:flex;flex-direction:column;gap:2px}
-.dcs-question{flex:0 0 auto;min-height:34px;width:100%;box-sizing:border-box;padding:7px 9px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;line-height:1.55;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.dcs-question{flex:0 0 auto;min-height:2.4em;width:100%;box-sizing:border-box;padding:.45em .6em;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.95em;line-height:1.55;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .dcs-question:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dcs-question[data-hit="true"]{background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary);font-weight:600}
-.dcs-version{flex:0 0 auto;font-variant-numeric:tabular-nums;opacity:.7}
+.dcs-version{flex:0 0 auto;font-size:.85em;font-variant-numeric:tabular-nums;opacity:.75}
+.dcs-zoom{flex:0 0 auto;display:flex;align-items:center;gap:4px}
+.dcs-zoom-button{display:flex;align-items:center;justify-content:center;min-width:1.9em;height:1.6em;padding:0 .35em;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.8em;font-weight:600;line-height:1;cursor:pointer}
+.dcs-zoom-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dcs-zoom-button:disabled{opacity:.35;cursor:default}
 .dcs-questions{display:flex;flex-direction:column;gap:2px;padding:0 6px 6px}
 .dcs-recent{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 4px}
-.dcs-recent-chip{max-width:100%;padding:0 10px;height:26px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcs-recent-chip{max-width:100%;padding:0 .66em;height:1.75em;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.87em;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcs-recent-chip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dcs-scope{display:flex;gap:2px;margin-top:8px;padding:2px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
-.dcs-scope-button{flex:1 1 0;min-width:0;padding:0 6px;height:26px;border:0;border-radius:calc(var(--dsw-radius-sm) - 1px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcs-scope-button{flex:1 1 0;min-width:0;padding:0 .46em;height:1.75em;border:0;border-radius:calc(var(--dsw-radius-sm) - 1px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.87em;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcs-scope-button:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dcs-scope-button[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary);font-weight:600}
-.dcs-badge{flex:0 0 auto;padding:0 5px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-interactive-bg-hover);font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
+.dcs-badge{flex:0 0 auto;padding:0 .4em;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-interactive-bg-hover);font-size:.77em;line-height:1.4em;color:var(--dsw-alias-label-tertiary)}
 .dcs-hit{padding:0 1px;border-radius:2px;background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary)}
-.dcs-section{margin:10px 10px 4px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-tertiary)}
+.dcs-section{margin:10px 10px 4px;font-size:.9em;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-tertiary)}
 .dcs-section:first-child{margin-top:2px}
-.dcs-foot{flex:0 0 auto;padding:7px 12px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.5;display:flex;justify-content:space-between;gap:10px}
-.dcs-detail{display:flex;flex-direction:column;min-height:0;height:100%}
+.dcs-foot{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:.85em;line-height:1.5}
+.dcs-foot-left{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcs-detail{display:flex;flex-direction:column;min-height:0;height:100%;line-height:1.5;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,var(--dsw-font,system-ui))}
 .dcs-detail-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 8px 6px}
-.dcs-icon{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;line-height:1;cursor:pointer}
+.dcs-icon{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:1.9em;height:1.9em;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:1em;line-height:1;cursor:pointer}
 .dcs-icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dcs-icon:disabled{opacity:.4;cursor:default}
-.dcs-detail-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:600}
+.dcs-detail-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1em;font-weight:600}
 .dcs-detail-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px}
-.dcs-detail-position{font-size:12.5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
-.dcs-detail-snippet{margin:0;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);font-size:14.5px;line-height:1.65;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;white-space:pre-wrap}
-.dcs-detail-status{margin:8px 0 0;font-size:12.5px;color:var(--dsw-alias-label-tertiary)}
+.dcs-detail-position{font-size:.85em;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.dcs-detail-snippet{margin:0;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);font-size:.97em;line-height:1.65;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;white-space:pre-wrap}
+.dcs-detail-status{margin:8px 0 0;font-size:.85em;color:var(--dsw-alias-label-tertiary)}
 .dcs-detail-nav{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
-.dcs-nav-button{display:flex;align-items:center;gap:6px;padding:0 10px;height:30px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13.5px;cursor:pointer}
+.dcs-nav-button{display:flex;align-items:center;gap:6px;padding:0 .66em;height:2em;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.9em;cursor:pointer}
 .dcs-nav-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dcs-nav-button:disabled{opacity:.4;cursor:default}
 `
@@ -893,6 +900,38 @@ window.__ModuleLoader__.load({
     }
 
     /** Recent queries, newest first. */
+    /** Font size of the panel, in px: the zoom buttons move it. */
+    const FONT_KEY = 'dsh-content-search:font'
+    const FONT_DEFAULT = 16
+    const FONT_MIN = 12
+    const FONT_MAX = 24
+
+    /** Clamp a font size into the panel's range. */
+    function clampFont(value) {
+      const number = Math.round(Number(value))
+      if (!Number.isFinite(number)) return FONT_DEFAULT
+      return Math.min(FONT_MAX, Math.max(FONT_MIN, number))
+    }
+
+    /** Remembered font size, falling back to the default. */
+    function readFont() {
+      try {
+        const raw = window.localStorage.getItem(FONT_KEY)
+        return raw === null ? FONT_DEFAULT : clampFont(raw)
+      } catch {
+        return FONT_DEFAULT
+      }
+    }
+
+    /** Persist the chosen font size. */
+    function writeFont(value) {
+      try {
+        window.localStorage.setItem(FONT_KEY, String(value))
+      } catch {
+        /* a private-mode browser may refuse storage */
+      }
+    }
+
     function readRecent() {
       try {
         const raw = window.localStorage.getItem(RECENT_KEY)
@@ -1139,6 +1178,7 @@ window.__ModuleLoader__.load({
         writeScope(value)
         setScopeState(value)
       }, [])
+      const [fontPx, setFontPx] = React.useState(readFont)
       const [recent, setRecent] = React.useState(readRecent)
       const [questions, setQuestions] = React.useState([])
       const [questionCount, setQuestionCount] = React.useState(0)
@@ -1208,6 +1248,33 @@ window.__ModuleLoader__.load({
         }, 8000)
         return () => clearInterval(timer)
       }, [focusSessionId])
+
+      // The zoom buttons move this; the choice is remembered per browser.
+      const stepFont = React.useCallback((delta) => {
+        setFontPx((value) => {
+          const next = clampFont(value + delta)
+          writeFont(next)
+          return next
+        })
+      }, [])
+      const zoomBar = () => h('span', { key: 'zoom', className: 'dcs-zoom' },
+        h('button', {
+          type: 'button',
+          className: 'dcs-zoom-button',
+          title: t('zoom.out'),
+          'aria-label': t('zoom.out'),
+          disabled: fontPx <= FONT_MIN,
+          onClick: () => stepFont(-1),
+        }, 'A\u2212'),
+        h('button', {
+          type: 'button',
+          className: 'dcs-zoom-button',
+          title: t('zoom.in'),
+          'aria-label': t('zoom.in'),
+          disabled: fontPx >= FONT_MAX,
+          onClick: () => stepFont(1),
+        }, 'A+'))
+
 
       const trimmed = query.trim()
 
@@ -1383,7 +1450,7 @@ window.__ModuleLoader__.load({
         const title = row === undefined
           ? (typeof detailSessionId === 'string' ? detailSessionId.slice(0, 8) : '')
           : titleOf(snapshot, row.sessionId)
-        return h('div', { className: 'dcs-detail' },
+        return h('div', { className: 'dcs-detail', style: { fontSize: fontPx + 'px' } },
           h('style', null, STYLES),
           h('div', { className: 'dcs-detail-head' },
             backButton,
@@ -1426,7 +1493,8 @@ window.__ModuleLoader__.load({
                 : null,
           ),
           h('div', { className: 'dcs-foot' },
-            h('span', { key: 'spacer' }, ''),
+            h('span', { key: 'spacer', className: 'dcs-foot-left' }, ''),
+            zoomBar(),
             h('span', { key: 'version', className: 'dcs-version' }, 'v' + PLUGIN_VERSION)),
         )
       }
@@ -1509,7 +1577,7 @@ window.__ModuleLoader__.load({
         if (hasMore) footer.push(h('span', { key: 'more' }, t('hint.truncated')))
       }
 
-      return h('div', { className: 'dcs-root' },
+      return h('div', { className: 'dcs-root', style: { fontSize: fontPx + 'px' } },
         h('style', null, STYLES),
         h('div', { className: 'dcs-head' },
           h('div', { className: 'dcs-field' },
@@ -1578,7 +1646,8 @@ window.__ModuleLoader__.load({
             })))
           : null,
         h('div', { className: 'dcs-foot' },
-          h('span', { key: 'hint' }, footer),
+          h('span', { key: 'hint', className: 'dcs-foot-left' }, footer),
+          zoomBar(),
           h('span', { key: 'version', className: 'dcs-version' }, 'v' + PLUGIN_VERSION)),
       )
     }
