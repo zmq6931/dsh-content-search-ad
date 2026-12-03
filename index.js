@@ -64,7 +64,7 @@ const FUZZY_MAX_CHARS = 12
 /** Shortest query, in code points, still worth a fuzzy pass. */
 const FUZZY_MIN_CHARS = 4
 
-const VERSION = '0.24.1'
+const VERSION = '0.24.2'
 
 //#region http helpers
 function writeJson(res, status, value) {
