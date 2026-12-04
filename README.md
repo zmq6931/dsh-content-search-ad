@@ -69,20 +69,28 @@ is a subsequence, which turns the list into match-everything noise.
 The panel is split in two, and the lower frame never moves:
 
 ```
-┌ search field + scope ─────────────────────┐
-│ results                                    │  ← search output, scrolls
-├ This chat · 24 questions ──────────────────┤
-│ the questions you asked, oldest first      │  ← fixed list, scrolls on its own
-│ …                                          │
-├──────────────────────────────── v0.24.0 ───┤
+┌ search field + scope ──────────────────────────┐
+│ results                                         │  ← search output, scrolls
+├ This chat list · 24 ────────────────────────────┤
+│ every question you asked, oldest first          │  ← fixed frame, scrolls alone
+│ …                                               │
+├──────────────── [A−] [A+] ──────── v0.26.x ─────┤
 ```
 
-- The lower frame lists every question **you** asked in the current conversation
-  (injected context and tool output are filtered out by the message source). It
-  refreshes itself every few seconds, so a prompt you send shows up without
-  reopening the panel.
+- The lower frame is titled **This chat list** and holds every question **you**
+  asked in the current conversation (injected context and tool output are
+  filtered out by the message source).
+- It reads the **raw session log** once per conversation, so a conversation that
+  was compacted still lists its older prompts; a cache plus the cheap surface
+  read keep later refreshes fast.
+- A prompt you send appears within about a second (a document observer watches
+  for the new chat node), and the frame keeps the newest question in view unless
+  you have scrolled up to read older ones. A 20 s poll is the fallback.
 - Typing a query does **not** filter or reorder that list: matching rows are
   highlighted in place, and clicking any row still jumps to it in the transcript.
+- **A− / A+** in the footer change the panel's text size between 12 and 24 px and
+  the choice is remembered per browser. Every size in the panel is in `em`, so
+  text, padding and control heights scale together.
 - The running version is printed in the footer of both the list and the detail
   view, so a build can be identified (and rolled back) without opening the
   plugin's files.
@@ -123,7 +131,7 @@ This build ships the session-content index switched off
 
 | Half | Job |
 |---|---|
-| `index.js` (Host) | `/content-search/query?q=…&focus=…&scope=…` — extracts prose once per conversation and caches it, then scans it literally. `anchor`/`snippet` are computed from that prose. |
+| `index.js` (Host) | `/content-search/query?q=…&focus=…&scope=…` — extracts prose once per conversation and caches it, then scans it literally. `anchor`/`snippet` are computed from that prose. `/content-search/questions?focus=…` — the raw-log question list for one conversation. |
 | `client.js` (Browser) | The tab: field, scope switch, list, detail view, anchors, highlights, jumps, shortcut, recents. |
 
 Cache lifetimes: a quiet conversation 10 min, one still attached to a live agent
@@ -154,6 +162,10 @@ that happens after a restart and before the warm-up finishes.
   the footer says when the answer was truncated.
 - Code the user or the model typed **as plain text** in a message is prose, not a
   code block: it stays searchable by design.
+- Search reads the current model **surface**, so a conversation that was
+  compacted may not return matches from its folded-away history. The question
+  list does not have this limit: it reads the raw log of the conversation the
+  panel belongs to.
 - No semantic search: there is no embedding model in this build, so synonyms and
   meaning-level matches are out of scope.
 
