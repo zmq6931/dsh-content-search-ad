@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.28.0'
+    const PLUGIN_VERSION = '0.29.0'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -1126,42 +1126,75 @@ window.__ModuleLoader__.load({
     }
 
     /**
+    /** The user message bubbles the transcript has rendered, in document order. */
+    function userBubbles() {
+      if (typeof document === 'undefined') return []
+      return Array.from(document.querySelectorAll('[data-message-bubble]'))
+    }
+
+    /**
+     * The bubble for one question, by its ordinal in the conversation.
+     *
+     * The transcript renders a window ending at the newest message, so bubble `i`
+     * is question `total - bubbles + i`. Returns `undefined` when that message is
+     * not rendered yet, which is the signal to page history first.
+     */
+    function bubbleForQuestion(index, total) {
+      const bubbles = userBubbles()
+      const offset = Math.max(0, total - bubbles.length)
+      const target = index - offset
+      if (target < 0 || target >= bubbles.length) return undefined
+      return bubbles[target]
+    }
+
+    /** Mark one whole node and bring it into view. */
+    function paintNode(node) {
+      if (node === undefined || node === null) return false
+      const ranges = rangesForNode(node)
+      if (ranges.length === 0) return false
+      CSS.highlights.set(ACTIVE_NAME, new Highlight(...ranges))
+      revealElement(node)
+      return true
+    }
+
+    /**
      * Center one question in the transcript, paging history to it when needed.
      *
-     * A long prompt can start with pasted code, and the code's rendered text need
-     * not equal the source, so the exact anchor is only the first candidate: the
-     * tail and inner windows are tried next. Resolves to whether it was found.
+     * Order matters: two prompts can read almost identically (`……代码…你觉得呢`),
+     * so the ordinal among the conversation's questions decides first, and text
+     * anchors are only the fallback for when the bubble list disagrees.
+     * Resolves to whether the message was found.
      */
-    async function revealText(sessionId, anchor, seq, text) {
-      if (typeof anchor !== 'string' || anchor.length < 4) return false
+    async function revealText(sessionId, anchor, seq, text, index, total) {
       ensureHighlightStyle()
       if (!highlightSupported()) return false
+      const ordinal = typeof index === 'number' && Number.isFinite(index)
+        && typeof total === 'number' && Number.isFinite(total)
       const needles = anchorCandidates(anchor, text)
-      /** Mark the whole chat node the anchor landed in, not just the window. */
-      const paint = (hit) => {
-        const host = hit.element !== null && typeof hit.element.closest === 'function'
-          ? hit.element.closest('[data-chat-node-key]')
-          : null
-        const ranges = host !== null ? rangesForNode(host) : []
-        CSS.highlights.set(ACTIVE_NAME, ranges.length > 0 ? new Highlight(...ranges) : new Highlight(hit.range))
-        revealElement(hit.element)
+
+      for (let round = 0; round < 2; round += 1) {
+        if (ordinal) {
+          const node = bubbleForQuestion(index, total)
+          if (node !== undefined && paintNode(node)) return true
+        }
+        const found = findAnchorAny(indexTranscript(true), needles)
+        if (found !== undefined) {
+          const host = found.element !== null && typeof found.element.closest === 'function'
+            ? found.element.closest('[data-message-bubble]') || found.element.closest('[data-chat-node-key]')
+            : null
+          if (paintNode(host !== null ? host : found.element)) return true
+        }
+        if (round === 0) {
+          let paged = false
+          try {
+            paged = await pageToHit(sessionId, seq)
+          } catch {
+            paged = false
+          }
+          if (!paged) break
+        }
       }
-      const found = findAnchorAny(indexTranscript(true), needles)
-      if (found !== undefined) {
-        paint(found)
-        return true
-      }
-      let paged = false
-      try {
-        paged = await pageToHit(sessionId, seq)
-      } catch {
-        paged = false
-      }
-      if (!paged) return false
-      const retry = findAnchorAny(indexTranscript(true), needles)
-      if (retry === undefined) return false
-      paint(retry)
-      return true
+      return false
     }
     //#region component
     /**
@@ -1758,7 +1791,7 @@ window.__ModuleLoader__.load({
                 title: question.text,
                 onClick: () => {
                   setLocateNote('')
-                  revealText(focusSessionId, question.anchor, question.seq, question.text)
+                  revealText(focusSessionId, question.anchor, question.seq, question.text, index, questions.length)
                     .then((ok) => {
                       if (!ok) setLocateNote(t('detail.missing'))
                     })
