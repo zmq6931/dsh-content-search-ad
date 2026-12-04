@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.25.0'
+    const PLUGIN_VERSION = '0.25.2'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -1245,7 +1245,7 @@ window.__ModuleLoader__.load({
             setQuestions((current) => (current.length === outcome.questions.length ? current : outcome.questions))
             setQuestionCount(outcome.count)
           }).catch(() => {})
-        }, 8000)
+        }, 20000)
         return () => clearInterval(timer)
       }, [focusSessionId])
 

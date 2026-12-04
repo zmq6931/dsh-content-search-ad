@@ -64,7 +64,7 @@ const FUZZY_MAX_CHARS = 12
 /** Shortest query, in code points, still worth a fuzzy pass. */
 const FUZZY_MIN_CHARS = 4
 
-const VERSION = '0.25.0'
+const VERSION = '0.25.2'
 
 //#region http helpers
 function writeJson(res, status, value) {
@@ -571,23 +571,21 @@ async function scanCorpus(ctx, parsed, focusId, scope) {
 
 //#region questions
 /** How many user messages the panel lists for one conversation. */
-const QUESTIONS_MAX = 200
+const QUESTIONS_MAX = 500
 /** Longest question text sent for display. */
 const QUESTION_TEXT_CHARS = 220
 /** Longest anchor sent for locating the question in the transcript. */
 const QUESTION_ANCHOR_CHARS = 80
+/** How long a complete question list is served before the log is re-read. */
+const QUESTIONS_CACHE_MS = 600000
+/** Bound on cached conversations. */
+const QUESTIONS_CACHE_MAX = 8
 
-/**
- * The user's own messages in one conversation, oldest first.
- *
- * This is the "what did I ask" list: only `user/message` events, only their
- * text blocks, displayed as written and anchored for the transcript locator.
- * @returns `{ questions, count }` for the panel.
- */
-async function questionsFor(ctx, sessionId) {
-  const query = ctx.sessionQuery
-  const surface = await query.readSurface(sessionId)
-  const events = surface !== null && surface !== undefined && Array.isArray(surface.events) ? surface.events : []
+/** Extracted question lists per conversation, so the poll stays cheap. */
+const questionCache = new Map()
+
+/** Pull the human prompts out of a list of session events. */
+function extractQuestions(events) {
   const questions = []
   for (const event of events) {
     if (event === null || typeof event !== 'object' || event.type !== 'user/message') continue
@@ -616,9 +614,72 @@ async function questionsFor(ctx, sessionId) {
       anchor: plain.slice(0, QUESTION_ANCHOR_CHARS),
     })
   }
+  return questions
+}
+
+/** Merge new questions into a cached list, keyed by event seq. */
+function mergeQuestions(current, extra) {
+  if (extra.length === 0) return current
+  const bySeq = new Map()
+  for (const question of current) bySeq.set(question.seq, question)
+  let added = false
+  for (const question of extra) {
+    if (bySeq.has(question.seq)) continue
+    bySeq.set(question.seq, question)
+    added = true
+  }
+  if (!added) return current
+  return [...bySeq.values()].sort((a, b) => a.seq - b.seq)
+}
+
+/**
+ * The user's own messages in one conversation, oldest first.
+ *
+ * This is the "what did I ask" list. `readSurface` folds the *current model
+ * surface*, so a compacted conversation hides its older prompts; the complete
+ * list therefore comes from the raw log, read once and then topped up from the
+ * cheap surface read, which always contains the newest prompts.
+ * @returns `{ questions, count }` for the panel.
+ */
+async function questionsFor(ctx, sessionId) {
+  const query = ctx.sessionQuery
+  const cached = questionCache.get(sessionId)
+  const fresh = cached !== undefined && Date.now() - cached.at < QUESTIONS_CACHE_MS
+  let questions = []
+
+  let surfaceEvents = []
+  try {
+    const surface = await query.readSurface(sessionId)
+    surfaceEvents = surface !== null && surface !== undefined && Array.isArray(surface.events) ? surface.events : []
+  } catch {
+    surfaceEvents = []
+  }
+
+  if (fresh) {
+    questions = mergeQuestions(cached.questions, extractQuestions(surfaceEvents))
+    questionCache.set(sessionId, { at: cached.at, questions })
+  } else {
+    let events = []
+    try {
+      const log = await query.readSession(sessionId)
+      if (Array.isArray(log)) events = log
+      else if (log !== null && log !== undefined && Array.isArray(log.events)) events = log.events
+    } catch {
+      events = []
+    }
+    questions = events.length > 0 ? extractQuestions(events) : extractQuestions(surfaceEvents)
+    questionCache.set(sessionId, { at: Date.now(), questions })
+    while (questionCache.size > QUESTIONS_CACHE_MAX) {
+      const oldest = questionCache.keys().next()
+      if (oldest.done === true) break
+      questionCache.delete(oldest.value)
+    }
+  }
+
   const tail = questions.length > QUESTIONS_MAX ? questions.slice(-QUESTIONS_MAX) : questions
   return { questions: tail, count: questions.length }
 }
+//#endregion
 //#endregion
 
 //#region handler
