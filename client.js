@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.25.2'
+    const PLUGIN_VERSION = '0.26.0'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -1161,6 +1161,8 @@ window.__ModuleLoader__.load({
         ? memory.anchorSessionId
         : focusSessionId
       const inputRef = React.useRef(null)
+      const chatListRef = React.useRef(null)
+      const chatStickRef = React.useRef(true)
       const [query, setQuery] = React.useState(memory.query)
       const [phase, setPhase] = React.useState(memory.query.trim().length > 0 ? 'loading' : 'idle')
       const [rows, setRows] = React.useState(memory.rows)
@@ -1248,6 +1250,15 @@ window.__ModuleLoader__.load({
         }, 20000)
         return () => clearInterval(timer)
       }, [focusSessionId])
+
+      // The list is a log: keep the newest question in view, unless the user has
+      // scrolled up on purpose to read older ones.
+      React.useEffect(() => {
+        const node = chatListRef.current
+        if (node === null) return
+        if (!chatStickRef.current) return
+        node.scrollTop = node.scrollHeight
+      }, [questions])
 
       // The zoom buttons move this; the choice is remembered per browser.
       const stepFont = React.useCallback((delta) => {
@@ -1633,7 +1644,10 @@ window.__ModuleLoader__.load({
         questions.length > 0
           ? h('div', { className: 'dcs-chat' },
             h('p', { className: 'dcs-section dcs-chat-head' }, t('questions.title', { n: questionCount })),
-            h('div', { className: 'dcs-chat-list' }, questions.map((question, index) => {
+            h('div', { className: 'dcs-chat-list', ref: chatListRef, onScroll: (event) => {
+              const node = event.currentTarget
+              chatStickRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48
+            } }, questions.map((question, index) => {
               const hit = trimmed.length > 0 && matchesQuery(question.text, query)
               return h('button', {
                 key: String(question.seq) + ':' + index,
