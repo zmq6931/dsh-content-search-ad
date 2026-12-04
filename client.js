@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.26.2'
+    const PLUGIN_VERSION = '0.27.0'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -798,7 +798,7 @@ window.__ModuleLoader__.load({
 .dcs-chat{flex:0 0 auto;display:flex;flex-direction:column;max-height:42%;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 .dcs-chat-head{flex:0 0 auto;margin:9px 10px 5px;font-size:.9em;line-height:1.4}
 .dcs-chat-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 8px;display:flex;flex-direction:column;gap:2px}
-.dcs-question{flex:0 0 auto;min-height:2.4em;width:100%;box-sizing:border-box;padding:.45em .6em;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.95em;line-height:1.55;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.dcs-question{flex:0 0 auto;min-height:2.4em;width:100%;box-sizing:border-box;padding:.45em .6em;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:.95em;line-height:1.55;text-align:left;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
 .dcs-question:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dcs-question[data-hit="true"]{background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary);font-weight:600}
 .dcs-version{flex:0 0 auto;font-size:.85em;font-variant-numeric:tabular-nums;opacity:.75}

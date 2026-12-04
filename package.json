@@ -1,6 +1,6 @@
 {
   "name": "dsh-content-search-ad",
-  "version": "0.26.2",
+  "version": "0.27.0",
   "description": "DeepSeek Harness (DSH) plugin: full-text search over every conversation's prose from a right sidebar tab, with a jump-to-match detail view.",
   "license": "MIT",
   "author": "zmq6931",

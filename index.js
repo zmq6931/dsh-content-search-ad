@@ -64,7 +64,7 @@ const FUZZY_MAX_CHARS = 12
 /** Shortest query, in code points, still worth a fuzzy pass. */
 const FUZZY_MIN_CHARS = 4
 
-const VERSION = '0.26.2'
+const VERSION = '0.27.0'
 
 //#region http helpers
 function writeJson(res, status, value) {
@@ -573,7 +573,7 @@ async function scanCorpus(ctx, parsed, focusId, scope) {
 /** How many user messages the panel lists for one conversation. */
 const QUESTIONS_MAX = 500
 /** Longest question text sent for display. */
-const QUESTION_TEXT_CHARS = 220
+const QUESTION_TEXT_CHARS = 4000
 /** Longest anchor sent for locating the question in the transcript. */
 const QUESTION_ANCHOR_CHARS = 80
 /** How long a complete question list is served before the log is re-read. */
