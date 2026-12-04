@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.27.2'
+    const PLUGIN_VERSION = '0.28.0'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -815,6 +815,7 @@ window.__ModuleLoader__.load({
 .dcs-results{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 6px 10px}
 .dcs-chat{flex:0 0 auto;display:flex;flex-direction:column;max-height:42%;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 .dcs-chat-head{flex:0 0 auto;margin:9px 10px 5px;font-size:.9em;line-height:1.4}
+.dcs-chat-note{margin:0 10px 5px;font-size:.85em;line-height:1.4;color:var(--dsw-alias-label-tertiary)}
 .dcs-chat-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 8px;display:flex;flex-direction:column;gap:6px}
 .dcs-question{flex:0 0 auto;min-height:2.4em;width:100%;box-sizing:border-box;padding:.55em .7em;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-secondary);font:inherit;font-size:.95em;line-height:1.55;text-align:left;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
 .dcs-question:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
@@ -1104,10 +1105,38 @@ window.__ModuleLoader__.load({
      * message is older than the loaded window.
      * @returns whether it was found immediately.
      */
-    function revealText(sessionId, anchor, seq) {
+    /** Try several anchor windows, best first, and return the first transcript hit. */
+    function findAnchorAny(blocks, needles) {
+      for (const needle of needles) {
+        if (typeof needle !== 'string') continue
+        const trimmed = needle.trim()
+        if (trimmed.length < 6) continue
+        const hit = findAnchor(blocks, trimmed)
+        if (hit !== undefined) return hit
+      }
+      return undefined
+    }
+
+    /** Anchor windows worth trying for one question message. */
+    function anchorCandidates(anchor, text) {
+      const whole = typeof text === 'string' ? text : ''
+      const tail = whole.length > 20 ? whole.slice(-80) : ''
+      const middle = whole.length > 80 ? whole.slice(20, 100) : ''
+      return [anchor, tail, whole.slice(0, 60), middle, whole.slice(0, 30), anchor.slice(0, 24)]
+    }
+
+    /**
+     * Center one question in the transcript, paging history to it when needed.
+     *
+     * A long prompt can start with pasted code, and the code's rendered text need
+     * not equal the source, so the exact anchor is only the first candidate: the
+     * tail and inner windows are tried next. Resolves to whether it was found.
+     */
+    async function revealText(sessionId, anchor, seq, text) {
       if (typeof anchor !== 'string' || anchor.length < 4) return false
       ensureHighlightStyle()
       if (!highlightSupported()) return false
+      const needles = anchorCandidates(anchor, text)
       /** Mark the whole chat node the anchor landed in, not just the window. */
       const paint = (hit) => {
         const host = hit.element !== null && typeof hit.element.closest === 'function'
@@ -1117,20 +1146,23 @@ window.__ModuleLoader__.load({
         CSS.highlights.set(ACTIVE_NAME, ranges.length > 0 ? new Highlight(...ranges) : new Highlight(hit.range))
         revealElement(hit.element)
       }
-      const found = findAnchor(indexTranscript(true), anchor)
+      const found = findAnchorAny(indexTranscript(true), needles)
       if (found !== undefined) {
         paint(found)
         return true
       }
-      pageToHit(sessionId, seq).then((paged) => {
-        if (!paged) return
-        const retry = findAnchor(indexTranscript(true), anchor)
-        if (retry === undefined) return
-        paint(retry)
-      }).catch(() => {})
-      return false
+      let paged = false
+      try {
+        paged = await pageToHit(sessionId, seq)
+      } catch {
+        paged = false
+      }
+      if (!paged) return false
+      const retry = findAnchorAny(indexTranscript(true), needles)
+      if (retry === undefined) return false
+      paint(retry)
+      return true
     }
-
     //#region component
     /**
      * Everything the panel needs to survive a tab remount: the sidebar is
@@ -1206,6 +1238,7 @@ window.__ModuleLoader__.load({
         setScopeState(value)
       }, [])
       const [fontPx, setFontPx] = React.useState(readFont)
+      const [locateNote, setLocateNote] = React.useState('')
       const [recent, setRecent] = React.useState(readRecent)
       const [questions, setQuestions] = React.useState([])
       const [questionCount, setQuestionCount] = React.useState(0)
@@ -1711,6 +1744,7 @@ window.__ModuleLoader__.load({
         questions.length > 0
           ? h('div', { className: 'dcs-chat' },
             h('p', { className: 'dcs-section dcs-chat-head' }, t('questions.title', { n: questionCount })),
+            locateNote.length > 0 ? h('p', { key: 'note', className: 'dcs-chat-note' }, locateNote) : null,
             h('div', { className: 'dcs-chat-list', ref: chatListRef, onScroll: (event) => {
               const node = event.currentTarget
               chatStickRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48
@@ -1722,7 +1756,14 @@ window.__ModuleLoader__.load({
                 className: 'dcs-question',
                 'data-hit': hit ? 'true' : 'false',
                 title: question.text,
-                onClick: () => revealText(focusSessionId, question.anchor, question.seq),
+                onClick: () => {
+                  setLocateNote('')
+                  revealText(focusSessionId, question.anchor, question.seq, question.text)
+                    .then((ok) => {
+                      if (!ok) setLocateNote(t('detail.missing'))
+                    })
+                    .catch(() => setLocateNote(t('detail.missing')))
+                },
               }, hit ? highlight(question.text, query, 'q' + index) : question.text)
             })))
           : null,
