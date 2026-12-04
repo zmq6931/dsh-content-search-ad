@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.26.0'
+    const PLUGIN_VERSION = '0.26.1'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -1260,6 +1260,48 @@ window.__ModuleLoader__.load({
         node.scrollTop = node.scrollHeight
       }, [questions])
 
+
+      // A prompt is appended to the transcript the moment it is sent: watch for
+      // new chat nodes so the list updates then, not on the next poll.
+      React.useEffect(() => {
+        if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return undefined
+        if (typeof focusSessionId !== 'string' || focusSessionId.length === 0) return undefined
+        let timer = 0
+        const refresh = () => {
+          if (timer !== 0) return
+          timer = setTimeout(() => {
+            timer = 0
+            const controller = new AbortController()
+            fetchQuestions(focusSessionId, controller.signal).then((outcome) => {
+              if (controller.signal.aborted) return
+              setQuestions((current) => (current.length === outcome.questions.length ? current : outcome.questions))
+              setQuestionCount(outcome.count)
+            }).catch(() => {})
+          }, 600)
+        }
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            const added = record.addedNodes
+            for (let index = 0; index < added.length; index += 1) {
+              const node = added[index]
+              if (node === null || node.nodeType !== 1) continue
+              if (typeof node.matches === 'function' && node.matches('[data-chat-node-key]')) {
+                refresh()
+                return
+              }
+              if (typeof node.querySelector === 'function' && node.querySelector('[data-chat-node-key]') !== null) {
+                refresh()
+                return
+              }
+            }
+          }
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+        return () => {
+          observer.disconnect()
+          if (timer !== 0) clearTimeout(timer)
+        }
+      }, [focusSessionId])
       // The zoom buttons move this; the choice is remembered per browser.
       const stepFont = React.useCallback((delta) => {
         setFontPx((value) => {
