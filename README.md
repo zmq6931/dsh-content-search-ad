@@ -74,12 +74,15 @@ The panel is split in two, and the lower frame never moves:
 ├ This chat list · 24 ────────────────────────────┤
 │ every question you asked, oldest first          │  ← fixed frame, scrolls alone
 │ …                                               │
-├──────────────── [A−] [A+] ──────── v0.26.x ─────┤
+├──────────────── [A−] [A+] ──────── v0.29.x ─────┤
 ```
 
 - The lower frame is titled **This chat list** and holds every question **you**
   asked in the current conversation (injected context and tool output are
   filtered out by the message source).
+- Each question is one bordered block and shows its **full text** (rows wrap and
+  grow; up to 4000 characters are carried for display), so a prompt that starts
+  with pasted code is readable instead of clipped.
 - It reads the **raw session log** once per conversation, so a conversation that
   was compacted still lists its older prompts; a cache plus the cheap surface
   read keep later refreshes fast.
@@ -87,7 +90,13 @@ The panel is split in two, and the lower frame never moves:
   for the new chat node), and the frame keeps the newest question in view unless
   you have scrolled up to read older ones. A 20 s poll is the fallback.
 - Typing a query does **not** filter or reorder that list: matching rows are
-  highlighted in place, and clicking any row still jumps to it in the transcript.
+  highlighted in place.
+- Clicking a row jumps to that question and paints the **whole message** red.
+  The jump is resolved by the question's **ordinal** among the conversation's
+  prompts (the transcript renders user messages as bubbles in the same order),
+  which keeps two near-identical prompts apart; text anchors are only the
+  fallback, and history is paged first when the message is outside the rendered
+  window. When nothing can be found the frame says so instead of doing nothing.
 - **A− / A+** in the footer change the panel's text size between 12 and 24 px and
   the choice is remembered per browser. Every size in the panel is in `em`, so
   text, padding and control heights scale together.
