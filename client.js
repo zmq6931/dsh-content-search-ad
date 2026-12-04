@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.27.1'
+    const PLUGIN_VERSION = '0.27.2'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -580,6 +580,24 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Every text range inside one chat node, so a whole message can be marked. */
+    function rangesForNode(node) {
+      if (node === undefined || node === null || typeof node.querySelectorAll !== 'function') return []
+      const ranges = []
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null)
+      let text = walker.nextNode()
+      while (text !== null && ranges.length < HIGHLIGHT_MAX_RANGES) {
+        const value = text.nodeValue
+        if (typeof value === 'string' && value.trim().length > 0) {
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          ranges.push(range)
+        }
+        text = walker.nextNode()
+      }
+      return ranges
+    }
+
     /**
      * Find the occurrence an anchor window describes.
      *
@@ -1090,18 +1108,25 @@ window.__ModuleLoader__.load({
       if (typeof anchor !== 'string' || anchor.length < 4) return false
       ensureHighlightStyle()
       if (!highlightSupported()) return false
+      /** Mark the whole chat node the anchor landed in, not just the window. */
+      const paint = (hit) => {
+        const host = hit.element !== null && typeof hit.element.closest === 'function'
+          ? hit.element.closest('[data-chat-node-key]')
+          : null
+        const ranges = host !== null ? rangesForNode(host) : []
+        CSS.highlights.set(ACTIVE_NAME, ranges.length > 0 ? new Highlight(...ranges) : new Highlight(hit.range))
+        revealElement(hit.element)
+      }
       const found = findAnchor(indexTranscript(true), anchor)
       if (found !== undefined) {
-        CSS.highlights.set(ACTIVE_NAME, new Highlight(found.range))
-        revealElement(found.element)
+        paint(found)
         return true
       }
       pageToHit(sessionId, seq).then((paged) => {
         if (!paged) return
         const retry = findAnchor(indexTranscript(true), anchor)
         if (retry === undefined) return
-        CSS.highlights.set(ACTIVE_NAME, new Highlight(retry.range))
-        revealElement(retry.element)
+        paint(retry)
       }).catch(() => {})
       return false
     }
