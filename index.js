@@ -64,7 +64,7 @@ const FUZZY_MAX_CHARS = 12
 /** Shortest query, in code points, still worth a fuzzy pass. */
 const FUZZY_MIN_CHARS = 4
 
-const VERSION = '0.29.1'
+const VERSION = '0.29.2'
 
 //#region http helpers
 function writeJson(res, status, value) {
@@ -481,7 +481,7 @@ async function scanCorpus(ctx, parsed, focusId, scope) {
     else if (at < 0 && focusRecord !== undefined) limited.unshift(focusRecord)
   }
   const state = {
-    truncated: records.length > limited.length,
+    truncated: scoped.length > limited.length,
     failed: 0,
     searched: 0,
     reused: 0,

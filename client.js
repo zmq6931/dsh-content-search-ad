@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'contentSearch'
     /** Plugin version, shown in the panel so a running build can be identified. */
-    const PLUGIN_VERSION = '0.29.1'
+    const PLUGIN_VERSION = '0.29.2'
     /** Tab-type identity; the body slot registers under the same key. */
     const TAB_ID = 'dsh-content-search-ad/panel'
     /** Page kind opened by the guide card and the strip's add control. */
@@ -306,10 +306,16 @@ window.__ModuleLoader__.load({
      * of that conversation for the detail view.
      * @param query - the raw query as typed.
      * @param sessions - per-session match groups from the Host.
+     * @param scope - the selected search scope; title rows obey it too.
+     * @param focusSessionId - the conversation the query was typed in.
      */
-    function buildRows(query, sessions) {
+    function buildRows(query, sessions, scope, focusSessionId) {
       const snapshot = sessionList()
       const byId = snapshot.byId || {}
+      const focusRecord = typeof focusSessionId === 'string' ? byId[focusSessionId] : undefined
+      const focusCwd = focusRecord !== undefined && focusRecord !== null && typeof focusRecord.cwd === 'string'
+        ? focusRecord.cwd
+        : undefined
       const rows = []
       const matchedSessions = new Set()
       const hitTime = (hit) => (hit !== null && hit !== undefined && typeof hit.time === 'number' ? hit.time : 0)
@@ -352,6 +358,11 @@ window.__ModuleLoader__.load({
         if (matchedSessions.has(sessionId)) continue
         const record = byId[sessionId]
         if (record === undefined || record === null || record.blank === true) continue
+        // The scope promises which conversations can appear in the results; a
+        // title hit from an out-of-scope conversation would break that promise
+        // and offer a row the content search never scanned.
+        if (scope === 'conversation' && sessionId !== focusSessionId) continue
+        if (scope === 'workspace' && (focusCwd === undefined || record.cwd !== focusCwd)) continue
         const titleScore = fuzzyScore(titleOf(snapshot, sessionId), query)
         if (titleScore <= 0) continue
         titleRows += 1
@@ -1266,7 +1277,9 @@ window.__ModuleLoader__.load({
       const [reveal, setReveal] = React.useState({ kind: 'idle' })
       const [scope, setScopeState] = React.useState(readScope)
       const setScope = React.useCallback((value) => {
-        memory.scope = value
+        // memory.scope names the scope the cached rows were fetched for. Do not
+        // overwrite it here: the effect below compares it with the requested
+        // scope and would reuse the previous scope's rows for up to 15 seconds.
         writeScope(value)
         setScopeState(value)
       }, [])
@@ -1453,7 +1466,7 @@ window.__ModuleLoader__.load({
         const timer = setTimeout(() => {
           queryContent(trimmed, anchorSessionId, scope, controller.signal).then((outcome) => {
             if (controller.signal.aborted) return
-            const ranked = buildRows(trimmed, outcome.sessions)
+            const ranked = buildRows(trimmed, outcome.sessions, scope, anchorSessionId)
             memory.query = trimmed
             memory.scope = scope
             memory.rows = ranked
@@ -1486,7 +1499,12 @@ window.__ModuleLoader__.load({
 
       /** Open one conversation's matches, switching conversations if needed. */
       const openDetail = React.useCallback((row) => {
-        if (!Array.isArray(row.hits) || row.hits.length === 0) return
+        if (!Array.isArray(row.hits) || row.hits.length === 0) {
+          // A title-only match has no prose hit to step through: the
+          // conversation itself is the destination.
+          if (row.sessionId !== focusSessionId) jumpToSession(row.sessionId)
+          return
+        }
         memory.query = trimmed
         memory.view = 'detail'
         memory.detailSessionId = row.sessionId

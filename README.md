@@ -61,7 +61,10 @@ is a subsequence, which turns the list into match-everything noise.
 - Rows are grouped into **Starting conversation** (the one the query was typed in;
   it never moves when you jump) and **Other conversations**.
 - Ordering is legible: more hits first, then the most recent match. Title-only
-  matches come last.
+  matches come last, follow the selected scope, and open that conversation when
+  clicked (they have no content hit to step through).
+- The truncation notice is about the selected scope: **This chat** is not
+  reported as truncated just because other conversations exist.
 - **Recent searches** appear in the empty state; one click re-runs one.
 
 ## Two frames
